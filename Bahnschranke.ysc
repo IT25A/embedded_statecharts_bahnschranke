@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.0"
+  xmlns:xmi="http://www.omg.org/XMI"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:sgraph="http://www.yakindu.org/sct/sgraph/2.0.0">
+  <sgraph:Statechart xmi:id="_chart" name="Bahnschranke" specification="// Use the event-driven execution model.&#xA;@EventDriven&#xA;&#xA;// Supersteps process the internal release checks raised between regions.&#xA;@SuperSteps(yes)&#xA;&#xA;interface:&#xA;  // Sensor and actuator feedback events&#xA;  in event zug_einfahrt_erkannt&#xA;  in event zug_ausfahrt_erkannt&#xA;  in event verkehrsteilnehmer_erkannt&#xA;  in event uebergang_frei_erkannt&#xA;  in event schranke_unten_erreicht&#xA;  in event schranke_oben_erreicht&#xA;  in event schranke_stoerung&#xA;  in event schranke_stoerung_beendet&#xA;&#xA;  // Commands and permission sent to actuators/simulation&#xA;  out event schranke_schliessen&#xA;  out event schranke_oeffnen&#xA;  out event zug_freigabe&#xA;&#xA;internal:&#xA;  event pruefe_freigabe">
+    <regions xmi:id="_main" name="main region">
+      <vertices xsi:type="sgraph:Entry" xmi:id="_entry">
+        <outgoingTransitions xmi:id="_startChart" specification="" target="_controller"/>
+      </vertices>
+      <vertices xsi:type="sgraph:State" xmi:id="_controller" name="Bahnschranke" incomingTransitions="_startChart">
+        <regions xmi:id="_barrierRegion" name="Schranke und Ablauf">
+          <vertices xsi:type="sgraph:Entry" xmi:id="_barrierEntry">
+            <outgoingTransitions xmi:id="_barrierStart" specification="" target="_barrierUnknown"/>
+          </vertices>
+          <vertices xsi:type="sgraph:State" xmi:id="_barrierUnknown" name="schranke_start" incomingTransitions="_barrierStart _faultCleared">
+            <outgoingTransitions xmi:id="_unknownUp" specification="schranke_oben_erreicht / raise pruefe_freigabe" target="_barrierUp"/>
+            <outgoingTransitions xmi:id="_unknownDown" specification="schranke_unten_erreicht / raise pruefe_freigabe" target="_barrierDown"/>
+            <outgoingTransitions xmi:id="_unknownFault" specification="schranke_stoerung" target="_barrierFault"/>
+          </vertices>
+          <vertices xsi:type="sgraph:State" xmi:id="_barrierUp" name="schranke_oben" incomingTransitions="_unknownUp _raised">
+            <outgoingTransitions xmi:id="_close" specification="zug_einfahrt_erkannt / raise schranke_schliessen" target="_barrierLowering"/>
+            <outgoingTransitions xmi:id="_faultUp" specification="schranke_stoerung" target="_barrierFault"/>
+          </vertices>
+          <vertices xsi:type="sgraph:State" xmi:id="_barrierLowering" name="schranke_senkt_sich" incomingTransitions="_close">
+            <outgoingTransitions xmi:id="_lowered" specification="after 20s / raise pruefe_freigabe" target="_barrierDown"/>
+            <outgoingTransitions xmi:id="_faultLowering" specification="schranke_stoerung" target="_barrierFault"/>
+          </vertices>
+          <vertices xsi:type="sgraph:State" xmi:id="_barrierDown" name="schranke_unten" incomingTransitions="_unknownDown _lowered">
+            <outgoingTransitions xmi:id="_openAfterTrain" specification="zug_ausfahrt_erkannt [active(uebergang_frei)] / raise schranke_oeffnen" target="_barrierRaising"/>
+            <outgoingTransitions xmi:id="_openAfterFree" specification="uebergang_frei_erkannt [active(kein_zug)] / raise schranke_oeffnen" target="_barrierRaising"/>
+            <outgoingTransitions xmi:id="_faultDown" specification="schranke_stoerung" target="_barrierFault"/>
+          </vertices>
+          <vertices xsi:type="sgraph:State" xmi:id="_barrierRaising" name="schranke_hebt_sich" incomingTransitions="_openAfterTrain _openAfterFree">
+            <outgoingTransitions xmi:id="_raised" specification="schranke_oben_erreicht / raise pruefe_freigabe" target="_barrierUp"/>
+            <outgoingTransitions xmi:id="_faultRaising" specification="schranke_stoerung" target="_barrierFault"/>
+          </vertices>
+          <vertices xsi:type="sgraph:State" xmi:id="_barrierFault" name="schranke_gestoert" incomingTransitions="_unknownFault _faultUp _faultLowering _faultDown _faultRaising">
+            <outgoingTransitions xmi:id="_faultCleared" specification="schranke_stoerung_beendet / raise pruefe_freigabe" target="_barrierUnknown"/>
+          </vertices>
+        </regions>
+        <regions xmi:id="_carLightRegion" name="Auto-Ampel">
+          <vertices xsi:type="sgraph:Entry" xmi:id="_carLightEntry">
+            <outgoingTransitions xmi:id="_carLightStart" specification="" target="_carRed"/>
+          </vertices>
+          <vertices xsi:type="sgraph:State" xmi:id="_carRed" name="auto_ampel_rot" incomingTransitions="_carLightStart _carRedOnTrain _carRedOnChange _carRedOnFault _carRedOnOccupancy">
+            <outgoingTransitions xmi:id="_carGreen" specification="pruefe_freigabe [active(schranke_oben) &amp;&amp; active(uebergang_frei) &amp;&amp; active(kein_zug) &amp;&amp; !active(schranke_gestoert)]" target="_carGreenState"/>
+          </vertices>
+          <vertices xsi:type="sgraph:State" xmi:id="_carGreenState" name="auto_ampel_gruen" incomingTransitions="_carGreen">
+            <outgoingTransitions xmi:id="_carRedOnTrain" specification="zug_einfahrt_erkannt" target="_carRed"/>
+            <outgoingTransitions xmi:id="_carRedOnChange" specification="pruefe_freigabe [!active(schranke_oben) || !active(uebergang_frei) || !active(kein_zug) || active(schranke_gestoert)]" target="_carRed"/>
+            <outgoingTransitions xmi:id="_carRedOnFault" specification="schranke_stoerung" target="_carRed"/>
+            <outgoingTransitions xmi:id="_carRedOnOccupancy" specification="verkehrsteilnehmer_erkannt" target="_carRed"/>
+          </vertices>
+        </regions>
+        <regions xmi:id="_trainLightRegion" name="Zug-Ampel">
+          <vertices xsi:type="sgraph:Entry" xmi:id="_trainLightEntry">
+            <outgoingTransitions xmi:id="_trainLightStart" specification="" target="_trainRed"/>
+          </vertices>
+          <vertices xsi:type="sgraph:State" xmi:id="_trainRed" name="zug_ampel_rot" incomingTransitions="_trainLightStart _trainGreenToRed _trainGreenOnExit _trainGreenOnFault _trainGreenOnOccupancy">
+            <outgoingTransitions xmi:id="_trainGreen" specification="pruefe_freigabe [active(schranke_unten) &amp;&amp; active(uebergang_frei) &amp;&amp; !active(schranke_gestoert)] / raise zug_freigabe" target="_trainGreenState"/>
+          </vertices>
+          <vertices xsi:type="sgraph:State" xmi:id="_trainGreenState" name="zug_ampel_gruen" incomingTransitions="_trainGreen">
+            <outgoingTransitions xmi:id="_trainGreenToRed" specification="pruefe_freigabe [!active(schranke_unten) || !active(uebergang_frei) || active(schranke_gestoert)]" target="_trainRed"/>
+            <outgoingTransitions xmi:id="_trainGreenOnExit" specification="zug_ausfahrt_erkannt" target="_trainRed"/>
+            <outgoingTransitions xmi:id="_trainGreenOnFault" specification="schranke_stoerung" target="_trainRed"/>
+            <outgoingTransitions xmi:id="_trainGreenOnOccupancy" specification="verkehrsteilnehmer_erkannt" target="_trainRed"/>
+          </vertices>
+        </regions>
+        <regions xmi:id="_occupancyRegion" name="Belegung des Uebergangs">
+          <vertices xsi:type="sgraph:Entry" xmi:id="_occupancyEntry">
+            <outgoingTransitions xmi:id="_occupancyStart" specification="" target="_occupancyUnknown"/>
+          </vertices>
+          <vertices xsi:type="sgraph:State" xmi:id="_occupancyUnknown" name="uebergang_unbekannt" incomingTransitions="_occupancyStart">
+            <outgoingTransitions xmi:id="_unknownFree" specification="uebergang_frei_erkannt / raise pruefe_freigabe" target="_occupancyFree"/>
+            <outgoingTransitions xmi:id="_unknownOccupied" specification="verkehrsteilnehmer_erkannt / raise pruefe_freigabe" target="_occupancyOccupied"/>
+          </vertices>
+          <vertices xsi:type="sgraph:State" xmi:id="_occupancyFree" name="uebergang_frei" incomingTransitions="_unknownFree _occupiedFree">
+            <outgoingTransitions xmi:id="_freeOccupied" specification="verkehrsteilnehmer_erkannt / raise pruefe_freigabe" target="_occupancyOccupied"/>
+          </vertices>
+          <vertices xsi:type="sgraph:State" xmi:id="_occupancyOccupied" name="uebergang_belegt" incomingTransitions="_unknownOccupied _freeOccupied">
+            <outgoingTransitions xmi:id="_occupiedFree" specification="uebergang_frei_erkannt / raise pruefe_freigabe" target="_occupancyFree"/>
+          </vertices>
+        </regions>
+        <regions xmi:id="_trainRegion" name="Zug in der Simulation">
+          <vertices xsi:type="sgraph:Entry" xmi:id="_trainEntry">
+            <outgoingTransitions xmi:id="_trainStart" specification="" target="_noTrain"/>
+          </vertices>
+          <vertices xsi:type="sgraph:State" xmi:id="_noTrain" name="kein_zug" incomingTransitions="_trainStart _trainLeaves">
+            <outgoingTransitions xmi:id="_trainArrives" specification="zug_einfahrt_erkannt" target="_trainWaiting"/>
+          </vertices>
+          <vertices xsi:type="sgraph:State" xmi:id="_trainWaiting" name="zug_wartet_auf_freigabe" incomingTransitions="_trainArrives">
+            <outgoingTransitions xmi:id="_trainStarts" specification="zug_freigabe" target="_trainCrossing"/>
+          </vertices>
+          <vertices xsi:type="sgraph:State" xmi:id="_trainCrossing" name="zug_ueberquert" incomingTransitions="_trainStarts">
+            <outgoingTransitions xmi:id="_trainLeaves" specification="zug_ausfahrt_erkannt" target="_noTrain"/>
+          </vertices>
+        </regions>
+      </vertices>
+    </regions>
+  </sgraph:Statechart>
+</xmi:XMI>

@@ -1,0 +1,140 @@
+// Text-only statechart draft.
+// The block syntax below is illustrative and is not verified as an
+// importable itemis CREATE .sct grammar.
+
+@EventDriven
+@SuperSteps(yes)
+
+interface:
+  in event zug_einfahrt_erkannt
+  in event zug_ausfahrt_erkannt
+  in event verkehrsteilnehmer_erkannt
+  in event uebergang_frei_erkannt
+  in event schranke_unten_erreicht
+  in event schranke_oben_erreicht
+  in event schranke_stoerung
+  in event schranke_stoerung_beendet
+
+  out event schranke_schliessen
+  out event schranke_oeffnen
+  out event zug_freigabe
+
+internal:
+  event pruefe_freigabe
+
+state Bahnschranke {
+  // These regions run in parallel.
+  region Schranke_und_Ablauf {
+    initial schranke_start;
+
+    state schranke_start {
+      on schranke_oben_erreicht -> schranke_oben / raise pruefe_freigabe;
+      on schranke_unten_erreicht -> schranke_unten / raise pruefe_freigabe;
+      on schranke_stoerung -> schranke_gestoert;
+    }
+
+    state schranke_oben {
+      on zug_einfahrt_erkannt -> schranke_senkt_sich / raise schranke_schliessen;
+      on schranke_stoerung -> schranke_gestoert;
+    }
+
+    state schranke_senkt_sich {
+      after 20s -> schranke_unten / raise pruefe_freigabe;
+      on schranke_stoerung -> schranke_gestoert;
+    }
+
+    state schranke_unten {
+      on zug_ausfahrt_erkannt [active(uebergang_frei)]
+        -> schranke_hebt_sich / raise schranke_oeffnen;
+      on uebergang_frei_erkannt [active(kein_zug)]
+        -> schranke_hebt_sich / raise schranke_oeffnen;
+      on schranke_stoerung -> schranke_gestoert;
+    }
+
+    state schranke_hebt_sich {
+      on schranke_oben_erreicht -> schranke_oben / raise pruefe_freigabe;
+      on schranke_stoerung -> schranke_gestoert;
+    }
+
+    state schranke_gestoert {
+      on schranke_stoerung_beendet -> schranke_start / raise pruefe_freigabe;
+    }
+  }
+
+  region Auto_Ampel {
+    initial auto_ampel_rot;
+
+    // The state directly represents the commanded lamp color.
+    state auto_ampel_rot {
+      on pruefe_freigabe
+        [active(schranke_oben) && active(uebergang_frei)
+         && active(kein_zug) && !active(schranke_gestoert)]
+        -> auto_ampel_gruen;
+    }
+
+    state auto_ampel_gruen {
+      on zug_einfahrt_erkannt -> auto_ampel_rot;
+      on verkehrsteilnehmer_erkannt -> auto_ampel_rot;
+      on schranke_stoerung -> auto_ampel_rot;
+      on pruefe_freigabe
+        [!active(schranke_oben) || !active(uebergang_frei)
+         || !active(kein_zug) || active(schranke_gestoert)]
+        -> auto_ampel_rot;
+    }
+  }
+
+  region Zug_Ampel {
+    initial zug_ampel_rot;
+
+    // The state directly represents the commanded lamp color.
+    state zug_ampel_rot {
+      on pruefe_freigabe
+        [active(schranke_unten) && active(uebergang_frei)
+         && !active(schranke_gestoert)]
+        -> zug_ampel_gruen / raise zug_freigabe;
+    }
+
+    state zug_ampel_gruen {
+      on zug_ausfahrt_erkannt -> zug_ampel_rot;
+      on verkehrsteilnehmer_erkannt -> zug_ampel_rot;
+      on schranke_stoerung -> zug_ampel_rot;
+      on pruefe_freigabe
+        [!active(schranke_unten) || !active(uebergang_frei)
+         || active(schranke_gestoert)]
+        -> zug_ampel_rot;
+    }
+  }
+
+  region Belegung_des_Uebergangs {
+    initial uebergang_unbekannt;
+
+    state uebergang_unbekannt {
+      on uebergang_frei_erkannt -> uebergang_frei / raise pruefe_freigabe;
+      on verkehrsteilnehmer_erkannt -> uebergang_belegt / raise pruefe_freigabe;
+    }
+
+    state uebergang_frei {
+      on verkehrsteilnehmer_erkannt -> uebergang_belegt / raise pruefe_freigabe;
+    }
+
+    state uebergang_belegt {
+      on uebergang_frei_erkannt -> uebergang_frei / raise pruefe_freigabe;
+    }
+  }
+
+  region Zug_Simulation {
+    initial kein_zug;
+
+    state kein_zug {
+      on zug_einfahrt_erkannt -> zug_wartet_auf_freigabe;
+    }
+
+    state zug_wartet_auf_freigabe {
+      on zug_freigabe -> zug_ueberquert;
+    }
+
+    state zug_ueberquert {
+      on zug_ausfahrt_erkannt -> kein_zug;
+    }
+  }
+}
