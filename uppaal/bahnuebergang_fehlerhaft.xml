@@ -1,0 +1,547 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE nta PUBLIC '-//Uppaal Team//DTD Flat System 1.1//EN' 'http://www.it.uu.se/research/group/darts/uppaal/flat-1_2.dtd'>
+<nta>
+	<declaration>// ===============================================================
+// Bahnuebergang - Verifikationsmodell (UPPAAL 5)
+// !!! FEHLERHAFTE VARIANTE fuer das Gegenbeispiel (Assignment Kap. 3) !!!
+// Entfernt: Guard "!belegt" an der Kante Steuerung.Freigabe_pruefen -&gt; Zug_faehrt.
+// Erwartung: P1 ist verletzt.
+// Abbildung des itemis-Gesamtdiagramms v3 (Regionen Steuerung,
+// Autoampel, Zugampel, Schranke) + Umgebung (Zug inkl. Lokfuehrer,
+// Verkehr inkl. Belegungssensor) + Beobachter fuer Zeiteigenschaften.
+// Zeiteinheit: 1 = 1 Sekunde
+// ===============================================================
+
+// ---- Zeitparameter Steuerung (identisch zu itemis) ----
+const int VORWARNZEIT   = 20;  // R3
+const int SCHLIESSZEIT  = 8;   // A2
+const int OEFFNUNGSZEIT = 8;   // A2, R6
+
+// ---- Zeitparameter Umgebung (Annahmen) ----
+const int T_ANNAEHERUNG = 54;  // A4: Einfahrtsensor -&gt; Signal bei 100 km/h
+const int T_DURCHFAHRT  = 10;  // Signal -&gt; Ausfahrtsensor
+const int T_SICHT_MIN   = 2;   // A5: Dauer Sichtpruefung Lokfuehrer
+const int T_SICHT_MAX   = 6;
+const int T_RAEUMEN_MIN = 1;   // A6: Verkehrsteilnehmer auf dem Uebergang
+const int T_RAEUMEN_MAX = 60;
+
+// ---- Externe Events (itemis: in/out events) ----
+broadcast chan Einfahrt_Signal, Ausfahrt_Signal;   // Sensor -&gt; Steuerung
+broadcast chan leer_gemeldet;                      // Belegungssensor -&gt; Steuerung
+broadcast chan Schranke_Stoerung;                  // Schranke -&gt; Steuerung
+broadcast chan Sichtpruefung_ok;                   // Lokfuehrer -&gt; Steuerung
+
+// ---- Interne Events (itemis: internal events zwischen Regionen) ----
+broadcast chan Ampel_rot_schalten, Ampel_gruen_schalten;
+broadcast chan Zug_freigeben, Zug_stoppen;
+broadcast chan Schranke_runter, Schranke_hoch;
+broadcast chan Schranke_ist_unten, Schranke_ist_oben;
+
+// ---- Hilfskanal: erzwingt, dass der Lokfuehrer ohne Verzoegerung handelt ----
+urgent broadcast chan lokf_handelt;
+
+// ---- Gemeinsame Variablen ----
+bool belegt         = false; // A1: Belegungssensor misst stets richtig
+bool auto_gruen     = true;  // Auto-Ampel (fuer Guards der Umgebung)
+bool zug_gruen      = false; // Zug-Ampel  (fuer Guards der Umgebung)
+bool sp_angefordert = false; // itemis: out event Lokfuehrer.Sichtpruefung_anfordern
+bool sicht_ok       = false; // Fahrt wurde per Sichtpruefung erteilt
+</declaration>
+	<template>
+		<name x="5" y="5">Steuerung</name>
+		<declaration>// Region Steuerung (itemis Teildiagramm 4.4)
+clock c;</declaration>
+		<location id="id0" x="0" y="0">
+			<name x="-40" y="-34">Durchfahrt_Signal</name>
+		</location>
+		<location id="id1" x="220" y="0">
+			<name x="180" y="-34">C_Einfahrt</name>
+			<committed/>
+		</location>
+		<location id="id2" x="440" y="0">
+			<name x="400" y="-34">Stop_Signal</name>
+			<label kind="invariant" x="400" y="17">c &lt;= VORWARNZEIT</label>
+		</location>
+		<location id="id3" x="700" y="0">
+			<name x="660" y="-34">Warten_Schranke_unten</name>
+		</location>
+		<location id="id4" x="1000" y="0">
+			<name x="960" y="-34">Freigabe_pruefen</name>
+			<committed/>
+		</location>
+		<location id="id5" x="1000" y="250">
+			<name x="960" y="216">Bahnuebergang_voll</name>
+		</location>
+		<location id="id6" x="700" y="250">
+			<name x="660" y="216">Sichtpruefung</name>
+		</location>
+		<location id="id7" x="700" y="420">
+			<name x="660" y="386">C_Sicht</name>
+			<committed/>
+		</location>
+		<location id="id8" x="1000" y="520">
+			<name x="960" y="486">Zug_faehrt</name>
+		</location>
+		<location id="id9" x="1000" y="700">
+			<name x="960" y="666">C_Ausfahrt</name>
+			<committed/>
+		</location>
+		<location id="id10" x="700" y="700">
+			<name x="660" y="666">C_Ausfahrt2</name>
+			<committed/>
+		</location>
+		<location id="id11" x="440" y="700">
+			<name x="400" y="666">Warten_Schranke_oben</name>
+		</location>
+		<location id="id12" x="220" y="700">
+			<name x="180" y="666">C_Oben</name>
+			<committed/>
+		</location>
+		<location id="id13" x="440" y="350">
+			<name x="400" y="316">C_Folgezug</name>
+			<committed/>
+		</location>
+		<init ref="id0"/>
+		<transition>
+			<source ref="id0"/>
+			<target ref="id1"/>
+			<label kind="synchronisation" x="50" y="-51">Einfahrt_Signal?</label>
+		</transition>
+		<transition>
+			<source ref="id1"/>
+			<target ref="id2"/>
+			<label kind="synchronisation" x="270" y="-51">Ampel_rot_schalten!</label>
+			<label kind="assignment" x="270" y="-34">c = 0</label>
+		</transition>
+		<transition>
+			<source ref="id2"/>
+			<target ref="id3"/>
+			<label kind="guard" x="510" y="-51">c &gt;= VORWARNZEIT</label>
+			<label kind="synchronisation" x="510" y="-34">Schranke_runter!</label>
+		</transition>
+		<transition>
+			<source ref="id3"/>
+			<target ref="id4"/>
+			<label kind="synchronisation" x="790" y="-51">Schranke_ist_unten?</label>
+		</transition>
+		<transition>
+			<source ref="id3"/>
+			<target ref="id6"/>
+			<label kind="synchronisation" x="640" y="74">Schranke_Stoerung?</label>
+			<label kind="assignment" x="640" y="91">sp_angefordert = true</label>
+		</transition>
+		<transition>
+			<source ref="id4"/>
+			<target ref="id8"/>
+			<label kind="synchronisation" x="1200" y="209">Zug_freigeben!</label>
+			<nail x="1200" y="0"/>
+			<nail x="1200" y="520"/>
+		</transition>
+		<transition>
+			<source ref="id4"/>
+			<target ref="id5"/>
+			<label kind="guard" x="940" y="74">belegt</label>
+		</transition>
+		<transition>
+			<source ref="id5"/>
+			<target ref="id6"/>
+			<label kind="synchronisation" x="790" y="199">leer_gemeldet?</label>
+			<label kind="assignment" x="790" y="216">sp_angefordert = true</label>
+		</transition>
+		<transition>
+			<source ref="id6"/>
+			<target ref="id7"/>
+			<label kind="synchronisation" x="640" y="284">Sichtpruefung_ok?</label>
+			<label kind="assignment" x="640" y="301">sicht_ok = true,
+sp_angefordert = false</label>
+		</transition>
+		<transition>
+			<source ref="id7"/>
+			<target ref="id8"/>
+			<label kind="synchronisation" x="790" y="419">Zug_freigeben!</label>
+		</transition>
+		<transition>
+			<source ref="id8"/>
+			<target ref="id9"/>
+			<label kind="synchronisation" x="940" y="559">Ausfahrt_Signal?</label>
+		</transition>
+		<transition>
+			<source ref="id9"/>
+			<target ref="id10"/>
+			<label kind="synchronisation" x="790" y="649">Zug_stoppen!</label>
+			<label kind="assignment" x="790" y="666">sicht_ok = false</label>
+		</transition>
+		<transition>
+			<source ref="id10"/>
+			<target ref="id11"/>
+			<label kind="synchronisation" x="510" y="649">Schranke_hoch!</label>
+		</transition>
+		<transition>
+			<source ref="id11"/>
+			<target ref="id12"/>
+			<label kind="synchronisation" x="270" y="649">Schranke_ist_oben?</label>
+		</transition>
+		<transition>
+			<source ref="id12"/>
+			<target ref="id0"/>
+			<label kind="synchronisation" x="50" y="649">Ampel_gruen_schalten!</label>
+			<nail x="0" y="700"/>
+		</transition>
+		<transition>
+			<source ref="id11"/>
+			<target ref="id13"/>
+			<label kind="synchronisation" x="380" y="474">Einfahrt_Signal?</label>
+		</transition>
+		<transition>
+			<source ref="id13"/>
+			<target ref="id3"/>
+			<label kind="synchronisation" x="510" y="124">Schranke_runter!</label>
+		</transition>
+	</template>
+	<template>
+		<name x="5" y="5">Autoampel</name>
+		<declaration>// Region Autoampel (itemis Teildiagramm 4.1)</declaration>
+		<location id="id14" x="0" y="0">
+			<name x="-40" y="-34">Ampel_gruen</name>
+		</location>
+		<location id="id15" x="350" y="0">
+			<name x="310" y="-34">Ampel_rot</name>
+		</location>
+		<init ref="id14"/>
+		<transition>
+			<source ref="id14"/>
+			<target ref="id15"/>
+			<label kind="synchronisation" x="27" y="-91">Ampel_rot_schalten?</label>
+			<label kind="assignment" x="27" y="-74">auto_gruen = false</label>
+			<nail x="175" y="-80"/>
+		</transition>
+		<transition>
+			<source ref="id15"/>
+			<target ref="id14"/>
+			<label kind="synchronisation" x="115" y="99">Ampel_gruen_schalten?</label>
+			<label kind="assignment" x="115" y="116">auto_gruen = true</label>
+			<nail x="175" y="80"/>
+		</transition>
+	</template>
+	<template>
+		<name x="5" y="5">Zugampel</name>
+		<declaration>// Region Zugampel (itemis Teildiagramm 4.2)</declaration>
+		<location id="id16" x="0" y="0">
+			<name x="-40" y="-34">Zugampel_rot</name>
+		</location>
+		<location id="id17" x="350" y="0">
+			<name x="310" y="-34">Zugampel_gruen</name>
+		</location>
+		<init ref="id16"/>
+		<transition>
+			<source ref="id16"/>
+			<target ref="id17"/>
+			<label kind="synchronisation" x="27" y="-91">Zug_freigeben?</label>
+			<label kind="assignment" x="27" y="-74">zug_gruen = true</label>
+			<nail x="175" y="-80"/>
+		</transition>
+		<transition>
+			<source ref="id17"/>
+			<target ref="id16"/>
+			<label kind="synchronisation" x="115" y="99">Zug_stoppen?</label>
+			<label kind="assignment" x="115" y="116">zug_gruen = false</label>
+			<nail x="175" y="80"/>
+		</transition>
+	</template>
+	<template>
+		<name x="5" y="5">Schranke</name>
+		<declaration>// Region Schranke (itemis Teildiagramm 4.3)
+// Die Stoerung ist eine Eingabe der Umgebung und wird hier
+// nichtdeterministisch waehrend des Schliessens zugelassen (A2).
+clock y;</declaration>
+		<location id="id18" x="0" y="0">
+			<name x="-40" y="-34">Schranke_oben</name>
+		</location>
+		<location id="id19" x="350" y="0">
+			<name x="310" y="-34">Schranke_schliesst</name>
+			<label kind="invariant" x="310" y="17">y &lt;= SCHLIESSZEIT</label>
+		</location>
+		<location id="id20" x="700" y="0">
+			<name x="660" y="-34">Schranke_unten</name>
+		</location>
+		<location id="id21" x="700" y="300">
+			<name x="660" y="266">Schranke_oeffnet</name>
+			<label kind="invariant" x="660" y="317">y &lt;= OEFFNUNGSZEIT</label>
+		</location>
+		<location id="id22" x="350" y="-250">
+			<name x="310" y="-284">Schranke_gestoert</name>
+		</location>
+		<location id="id23" x="0" y="-250">
+			<name x="-40" y="-284">C_Gestoert</name>
+			<committed/>
+		</location>
+		<init ref="id18"/>
+		<transition>
+			<source ref="id18"/>
+			<target ref="id19"/>
+			<label kind="synchronisation" x="115" y="-51">Schranke_runter?</label>
+			<label kind="assignment" x="115" y="-34">y = 0</label>
+		</transition>
+		<transition>
+			<source ref="id19"/>
+			<target ref="id20"/>
+			<label kind="guard" x="465" y="-51">y &gt;= SCHLIESSZEIT</label>
+			<label kind="synchronisation" x="465" y="-34">Schranke_ist_unten!</label>
+		</transition>
+		<transition>
+			<source ref="id19"/>
+			<target ref="id22"/>
+			<label kind="guard" x="290" y="-176">y &lt; SCHLIESSZEIT</label>
+			<label kind="synchronisation" x="290" y="-159">Schranke_Stoerung!</label>
+		</transition>
+		<transition>
+			<source ref="id20"/>
+			<target ref="id21"/>
+			<label kind="synchronisation" x="640" y="99">Schranke_hoch?</label>
+			<label kind="assignment" x="640" y="116">y = 0</label>
+		</transition>
+		<transition>
+			<source ref="id21"/>
+			<target ref="id18"/>
+			<label kind="guard" x="290" y="249">y &gt;= OEFFNUNGSZEIT</label>
+			<label kind="synchronisation" x="290" y="266">Schranke_ist_oben!</label>
+			<nail x="0" y="300"/>
+		</transition>
+		<transition>
+			<source ref="id21"/>
+			<target ref="id19"/>
+			<label kind="synchronisation" x="360" y="149">Schranke_runter?</label>
+			<label kind="assignment" x="360" y="166">y = 0</label>
+			<nail x="350" y="300"/>
+		</transition>
+		<transition>
+			<source ref="id22"/>
+			<target ref="id23"/>
+			<label kind="synchronisation" x="115" y="-301">Schranke_hoch?</label>
+		</transition>
+		<transition>
+			<source ref="id23"/>
+			<target ref="id18"/>
+			<label kind="synchronisation" x="-60" y="-176">Schranke_ist_oben!</label>
+		</transition>
+	</template>
+	<template>
+		<name x="5" y="5">Zug</name>
+		<declaration>// Umgebung: Zug inkl. Lokfuehrer (A3, A4, A5)
+clock x;</declaration>
+		<location id="id24" x="0" y="0">
+			<name x="-40" y="-34">Fern</name>
+		</location>
+		<location id="id25" x="300" y="0">
+			<name x="260" y="-34">Annaeherung</name>
+			<label kind="invariant" x="260" y="17">x &lt;= T_ANNAEHERUNG</label>
+		</location>
+		<location id="id26" x="650" y="0">
+			<name x="610" y="-34">Im_Bahnuebergang</name>
+			<label kind="invariant" x="610" y="17">x &lt;= T_DURCHFAHRT</label>
+		</location>
+		<location id="id27" x="300" y="250">
+			<name x="260" y="216">Halt_vor_Signal</name>
+		</location>
+		<location id="id28" x="0" y="250">
+			<name x="-40" y="216">Lokf_prueft</name>
+			<label kind="invariant" x="-40" y="267">x &lt;= T_SICHT_MAX</label>
+		</location>
+		<init ref="id24"/>
+		<transition>
+			<source ref="id24"/>
+			<target ref="id25"/>
+			<label kind="synchronisation" x="90" y="-51">Einfahrt_Signal!</label>
+			<label kind="assignment" x="90" y="-34">x = 0</label>
+		</transition>
+		<transition>
+			<source ref="id25"/>
+			<target ref="id26"/>
+			<label kind="guard" x="415" y="-51">x &gt;= T_ANNAEHERUNG &amp;&amp; zug_gruen</label>
+			<label kind="assignment" x="415" y="-34">x = 0</label>
+		</transition>
+		<transition>
+			<source ref="id25"/>
+			<target ref="id27"/>
+			<label kind="guard" x="240" y="74">x &gt;= T_ANNAEHERUNG &amp;&amp; !zug_gruen</label>
+		</transition>
+		<transition>
+			<source ref="id27"/>
+			<target ref="id28"/>
+			<label kind="guard" x="90" y="109">sp_angefordert &amp;&amp; !belegt</label>
+			<label kind="synchronisation" x="90" y="126">lokf_handelt!</label>
+			<label kind="assignment" x="90" y="143">x = 0</label>
+			<nail x="150" y="200"/>
+		</transition>
+		<transition>
+			<source ref="id28"/>
+			<target ref="id27"/>
+			<label kind="guard" x="90" y="349">x &gt;= T_SICHT_MIN</label>
+			<label kind="synchronisation" x="90" y="366">Sichtpruefung_ok!</label>
+			<nail x="150" y="300"/>
+		</transition>
+		<transition>
+			<source ref="id27"/>
+			<target ref="id26"/>
+			<label kind="guard" x="415" y="74">zug_gruen</label>
+			<label kind="synchronisation" x="415" y="91">lokf_handelt!</label>
+			<label kind="assignment" x="415" y="108">x = 0</label>
+		</transition>
+		<transition>
+			<source ref="id26"/>
+			<target ref="id24"/>
+			<label kind="guard" x="265" y="-201">x &gt;= T_DURCHFAHRT</label>
+			<label kind="synchronisation" x="265" y="-184">Ausfahrt_Signal!</label>
+			<nail x="650" y="-150"/>
+			<nail x="0" y="-150"/>
+		</transition>
+	</template>
+	<template>
+		<name x="5" y="5">Verkehr</name>
+		<declaration>// Umgebung: Verkehrsteilnehmer + Belegungssensor (A1, A6)
+clock z;</declaration>
+		<location id="id29" x="0" y="0">
+			<name x="-40" y="-34">Frei</name>
+		</location>
+		<location id="id30" x="350" y="0">
+			<name x="310" y="-34">Belegt</name>
+			<label kind="invariant" x="310" y="17">z &lt;= T_RAEUMEN_MAX</label>
+		</location>
+		<init ref="id29"/>
+		<transition>
+			<source ref="id29"/>
+			<target ref="id30"/>
+			<label kind="guard" x="27" y="-91">auto_gruen</label>
+			<label kind="assignment" x="27" y="-74">belegt = true, z = 0</label>
+			<nail x="175" y="-80"/>
+		</transition>
+		<transition>
+			<source ref="id30"/>
+			<target ref="id29"/>
+			<label kind="guard" x="115" y="99">z &gt;= T_RAEUMEN_MIN</label>
+			<label kind="synchronisation" x="115" y="116">leer_gemeldet!</label>
+			<label kind="assignment" x="115" y="133">belegt = false</label>
+			<nail x="175" y="80"/>
+		</transition>
+	</template>
+	<template>
+		<name x="5" y="5">Beob_Schranke</name>
+		<declaration>// Beobachter R3: Einfahrt -&gt; Schliessbefehl
+clock b;</declaration>
+		<location id="id31" x="0" y="0">
+			<name x="-40" y="-34">Idle</name>
+		</location>
+		<location id="id32" x="350" y="0">
+			<name x="310" y="-34">Messen</name>
+		</location>
+		<init ref="id31"/>
+		<transition>
+			<source ref="id31"/>
+			<target ref="id32"/>
+			<label kind="synchronisation" x="27" y="-91">Einfahrt_Signal?</label>
+			<label kind="assignment" x="27" y="-74">b = 0</label>
+			<nail x="175" y="-80"/>
+		</transition>
+		<transition>
+			<source ref="id32"/>
+			<target ref="id31"/>
+			<label kind="synchronisation" x="115" y="99">Schranke_runter?</label>
+			<nail x="175" y="80"/>
+		</transition>
+	</template>
+	<template>
+		<name x="5" y="5">Beob_Ampel</name>
+		<declaration>// Beobachter R6: Ausfahrt -&gt; Auto-Ampel gruen
+// (Abbruch, wenn ein Folgezug kommt)
+clock a;</declaration>
+		<location id="id33" x="0" y="0">
+			<name x="-40" y="-34">Idle</name>
+		</location>
+		<location id="id34" x="350" y="0">
+			<name x="310" y="-34">Messen</name>
+		</location>
+		<init ref="id33"/>
+		<transition>
+			<source ref="id33"/>
+			<target ref="id34"/>
+			<label kind="synchronisation" x="27" y="-91">Ausfahrt_Signal?</label>
+			<label kind="assignment" x="27" y="-74">a = 0</label>
+			<nail x="175" y="-80"/>
+		</transition>
+		<transition>
+			<source ref="id34"/>
+			<target ref="id33"/>
+			<label kind="synchronisation" x="115" y="99">Ampel_gruen_schalten?</label>
+			<nail x="175" y="80"/>
+		</transition>
+		<transition>
+			<source ref="id34"/>
+			<target ref="id33"/>
+			<label kind="synchronisation" x="115" y="219">Einfahrt_Signal?</label>
+			<nail x="175" y="200"/>
+		</transition>
+	</template>
+	<system>system Steuerung, Autoampel, Zugampel, Schranke, Zug, Verkehr, Beob_Schranke, Beob_Ampel;</system>
+	<queries>
+		<query>
+			<formula>A[] not (Zug.Im_Bahnuebergang &amp;&amp; belegt)</formula>
+			<comment>P1 Sicherheit (R4, S1): Der Zug ist nie im Bahnuebergang, waehrend dieser belegt ist.</comment>
+		</query>
+		<query>
+			<formula>A[] (Zugampel.Zugampel_gruen imply (Schranke.Schranke_unten || sicht_ok))</formula>
+			<comment>P2 Sicherheit (R4, S2): Die Zug-Ampel ist nur gruen, wenn die Schranke unten ist oder die Sichtpruefung bestaetigt wurde.</comment>
+		</query>
+		<query>
+			<formula>A[] not (Autoampel.Ampel_gruen &amp;&amp; Zugampel.Zugampel_gruen)</formula>
+			<comment>P3 Sicherheit (R2, R4): Auto-Ampel und Zug-Ampel sind nie gleichzeitig gruen.</comment>
+		</query>
+		<query>
+			<formula>Zug.Annaeherung --&gt; Zug.Im_Bahnuebergang</formula>
+			<comment>P4 Fortschritt (R4, R5, S1, S2): Jeder angemeldete Zug faehrt schliesslich durch (unter A5, A6).</comment>
+		</query>
+		<query>
+			<formula>Zug.Im_Bahnuebergang --&gt; Zug.Fern</formula>
+			<comment>P4b Fortschritt (R5): Jeder Zug verlaesst den Abschnitt wieder.</comment>
+		</query>
+		<query>
+			<formula>A[] (Beob_Schranke.Messen imply Beob_Schranke.b &lt;= VORWARNZEIT)</formula>
+			<comment>P5 Zeit (R3): Spaetestens VORWARNZEIT s nach der Einfahrt wird die Schranke geschlossen.</comment>
+		</query>
+		<query>
+			<formula>A[] (Beob_Ampel.Messen imply Beob_Ampel.a &lt;= OEFFNUNGSZEIT)</formula>
+			<comment>P6 Zeit (R6): Spaetestens OEFFNUNGSZEIT s nach der Ausfahrt ist die Auto-Ampel gruen (ohne Folgezug).</comment>
+		</query>
+		<query>
+			<formula>A[] not deadlock</formula>
+			<comment>P7 Deadlock-Freiheit des Gesamtsystems inkl. Umgebung.</comment>
+		</query>
+		<query>
+			<formula>E&lt;&gt; Zug.Im_Bahnuebergang &amp;&amp; !sicht_ok</formula>
+			<comment>E1 Plausibilitaet: Normalablauf (Fahrt ohne Stoerung) ist erreichbar.</comment>
+		</query>
+		<query>
+			<formula>E&lt;&gt; Steuerung.Bahnuebergang_voll</formula>
+			<comment>E2 Plausibilitaet: Stoerfall S1 (Uebergang belegt) ist erreichbar.</comment>
+		</query>
+		<query>
+			<formula>E&lt;&gt; Schranke.Schranke_gestoert &amp;&amp; Steuerung.Sichtpruefung</formula>
+			<comment>E3 Plausibilitaet: Stoerfall S2 (Schranke gestoert) ist erreichbar.</comment>
+		</query>
+		<query>
+			<formula>E&lt;&gt; Zug.Im_Bahnuebergang &amp;&amp; sicht_ok</formula>
+			<comment>E4 Plausibilitaet: Fahrt nach erfolgreicher Sichtpruefung ist erreichbar.</comment>
+		</query>
+		<query>
+			<formula>E&lt;&gt; Zug.Halt_vor_Signal</formula>
+			<comment>E5 Plausibilitaet: Der Zug muss vor dem Signal halten (nur im Stoerfall).</comment>
+		</query>
+		<query>
+			<formula>E&lt;&gt; Steuerung.C_Folgezug</formula>
+			<comment>E6 Plausibilitaet: Folgezug waehrend die Schranke oeffnet (Grenzfall T4) ist erreichbar.</comment>
+		</query>
+		<query>
+			<formula>A[] (Zug.Halt_vor_Signal imply (Steuerung.Bahnuebergang_voll || Steuerung.Sichtpruefung || sicht_ok))</formula>
+			<comment>Z1 Zusatz (S1, S2): Der Zug haelt nur im Stoerfall vor dem Signal; sonst ist die Fahrt rechtzeitig erteilt.</comment>
+		</query>
+	</queries>
+</nta>
