@@ -35,7 +35,7 @@ const tokenize = (src: string): Token[] => {
 			continue;
 		}
 
-		const id = /[a-zA-Z_][a-zA-Z0-9_.]*/.exec(src.slice(i));
+		const id = /^[a-zA-Z_][a-zA-Z0-9_.]*/.exec(src.slice(i));
 		if (id) {
 			const kw = KEYWORDS[id[0]];
 			tokens.push(kw ? { kind: 'op', text: kw } : { kind: 'id', text: id[0] });
@@ -95,7 +95,7 @@ export const parseExpr = (src: string): Expr => {
 
 	const parsePrimary = (): Expr => {
 		const t = tokens[pos++];
-		if (!t) throw new Error('Unexpected end of expression "${src}"');
+		if (!t) throw new Error(`Unexpected end of expression "${src}"`);
 		if (t.kind === 'num') return { type: 'num', value: Number(t.text) };
 		if (t.kind === 'id') {
 			if (t.text === 'true') return { type: 'bool', value: true };
