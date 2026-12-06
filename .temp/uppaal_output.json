@@ -1,0 +1,3041 @@
+[
+    {
+        "?xml": [
+            {
+                "#text": ""
+            }
+        ],
+        ":@": {
+            "@_version": "1.0",
+            "@_encoding": "utf-8"
+        }
+    },
+    {
+        "nta": [
+            {
+                "declaration": [
+                    {
+                        "#text": "// ===============================================================\n// Bahnuebergang - Verifikationsmodell (UPPAAL 5)\n// Abbildung des itemis-Gesamtdiagramms v3 (Regionen Steuerung,\n// Autoampel, Zugampel, Schranke) + Umgebung (Zug inkl. Lokfuehrer,\n// Verkehr inkl. Belegungssensor) + Beobachter fuer Zeiteigenschaften.\n// Zeiteinheit: 1 = 1 Sekunde\n// ===============================================================\n\n// ---- Zeitparameter Steuerung (identisch zu itemis) ----\nconst int VORWARNZEIT   = 20;  // R3\nconst int SCHLIESSZEIT  = 8;   // A2\nconst int OEFFNUNGSZEIT = 8;   // A2, R6\n\n// ---- Zeitparameter Umgebung (Annahmen) ----\nconst int T_ANNAEHERUNG = 54;  // A4: Einfahrtsensor -> Signal bei 100 km/h\nconst int T_DURCHFAHRT  = 10;  // Signal -> Ausfahrtsensor\nconst int T_SICHT_MIN   = 2;   // A5: Dauer Sichtpruefung Lokfuehrer\nconst int T_SICHT_MAX   = 6;\nconst int T_RAEUMEN_MIN = 1;   // A6: Verkehrsteilnehmer auf dem Uebergang\nconst int T_RAEUMEN_MAX = 60;\n\n// ---- Externe Events (itemis: in/out events) ----\nbroadcast chan Einfahrt_Signal, Ausfahrt_Signal;   // Sensor -> Steuerung\nbroadcast chan leer_gemeldet;                      // Belegungssensor -> Steuerung\nbroadcast chan Schranke_Stoerung;                  // Schranke -> Steuerung\nbroadcast chan Sichtpruefung_ok;                   // Lokfuehrer -> Steuerung\n\n// ---- Interne Events (itemis: internal events zwischen Regionen) ----\nbroadcast chan Ampel_rot_schalten, Ampel_gruen_schalten;\nbroadcast chan Zug_freigeben, Zug_stoppen;\nbroadcast chan Schranke_runter, Schranke_hoch;\nbroadcast chan Schranke_ist_unten, Schranke_ist_oben;\n\n// ---- Hilfskanal: erzwingt, dass der Lokfuehrer ohne Verzoegerung handelt ----\nurgent broadcast chan lokf_handelt;\n\n// ---- Gemeinsame Variablen ----\nbool belegt         = false; // A1: Belegungssensor misst stets richtig\nbool auto_gruen     = true;  // Auto-Ampel (fuer Guards der Umgebung)\nbool zug_gruen      = false; // Zug-Ampel  (fuer Guards der Umgebung)\nbool sp_angefordert = false; // itemis: out event Lokfuehrer.Sichtpruefung_anfordern\nbool sicht_ok       = false; // Fahrt wurde per Sichtpruefung erteilt"
+                    }
+                ]
+            },
+            {
+                "template": [
+                    {
+                        "name": [
+                            {
+                                "#text": "Steuerung"
+                            }
+                        ],
+                        ":@": {
+                            "@_x": "5",
+                            "@_y": "5"
+                        }
+                    },
+                    {
+                        "declaration": [
+                            {
+                                "#text": "// Region Steuerung (itemis Teildiagramm 4.4)\nclock c;"
+                            }
+                        ]
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Durchfahrt_Signal"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "-40",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id0",
+                            "@_x": "0",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "C_Einfahrt"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "180",
+                                    "@_y": "-34"
+                                }
+                            },
+                            {
+                                "committed": []
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id1",
+                            "@_x": "220",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Stop_Signal"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "400",
+                                    "@_y": "-34"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "c <= VORWARNZEIT"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "invariant",
+                                    "@_x": "400",
+                                    "@_y": "17"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id2",
+                            "@_x": "440",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Warten_Schranke_unten"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "660",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id3",
+                            "@_x": "700",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Freigabe_pruefen"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "960",
+                                    "@_y": "-34"
+                                }
+                            },
+                            {
+                                "committed": []
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id4",
+                            "@_x": "1000",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Bahnuebergang_voll"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "960",
+                                    "@_y": "216"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id5",
+                            "@_x": "1000",
+                            "@_y": "250"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Sichtpruefung"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "660",
+                                    "@_y": "216"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id6",
+                            "@_x": "700",
+                            "@_y": "250"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "C_Sicht"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "660",
+                                    "@_y": "386"
+                                }
+                            },
+                            {
+                                "committed": []
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id7",
+                            "@_x": "700",
+                            "@_y": "420"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Zug_faehrt"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "960",
+                                    "@_y": "486"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id8",
+                            "@_x": "1000",
+                            "@_y": "520"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "C_Ausfahrt"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "960",
+                                    "@_y": "666"
+                                }
+                            },
+                            {
+                                "committed": []
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id9",
+                            "@_x": "1000",
+                            "@_y": "700"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "C_Ausfahrt2"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "660",
+                                    "@_y": "666"
+                                }
+                            },
+                            {
+                                "committed": []
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id10",
+                            "@_x": "700",
+                            "@_y": "700"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Warten_Schranke_oben"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "400",
+                                    "@_y": "666"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id11",
+                            "@_x": "440",
+                            "@_y": "700"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "C_Oben"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "180",
+                                    "@_y": "666"
+                                }
+                            },
+                            {
+                                "committed": []
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id12",
+                            "@_x": "220",
+                            "@_y": "700"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "C_Folgezug"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "400",
+                                    "@_y": "316"
+                                }
+                            },
+                            {
+                                "committed": []
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id13",
+                            "@_x": "440",
+                            "@_y": "350"
+                        }
+                    },
+                    {
+                        "init": [],
+                        ":@": {
+                            "@_ref": "id0"
+                        }
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id0"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id1"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Einfahrt_Signal?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "50",
+                                    "@_y": "-51"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id1"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id2"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Ampel_rot_schalten!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "270",
+                                    "@_y": "-51"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "c = 0"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "270",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id2"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id3"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "c >= VORWARNZEIT"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "guard",
+                                    "@_x": "510",
+                                    "@_y": "-51"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Schranke_runter!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "510",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id3"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id4"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Schranke_ist_unten?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "790",
+                                    "@_y": "-51"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id3"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id6"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Schranke_Stoerung?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "640",
+                                    "@_y": "74"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "sp_angefordert = true"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "640",
+                                    "@_y": "91"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id4"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id8"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "!belegt"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "guard",
+                                    "@_x": "1200",
+                                    "@_y": "209"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Zug_freigeben!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "1200",
+                                    "@_y": "226"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "1200",
+                                    "@_y": "0"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "1200",
+                                    "@_y": "520"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id4"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id5"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "belegt"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "guard",
+                                    "@_x": "940",
+                                    "@_y": "74"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id5"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id6"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "leer_gemeldet?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "790",
+                                    "@_y": "199"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "sp_angefordert = true"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "790",
+                                    "@_y": "216"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id6"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id7"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Sichtpruefung_ok?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "640",
+                                    "@_y": "284"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "sicht_ok = true,\nsp_angefordert = false"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "640",
+                                    "@_y": "301"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id7"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id8"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Zug_freigeben!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "790",
+                                    "@_y": "419"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id8"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id9"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Ausfahrt_Signal?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "940",
+                                    "@_y": "559"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id9"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id10"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Zug_stoppen!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "790",
+                                    "@_y": "649"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "sicht_ok = false"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "790",
+                                    "@_y": "666"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id10"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id11"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Schranke_hoch!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "510",
+                                    "@_y": "649"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id11"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id12"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Schranke_ist_oben?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "270",
+                                    "@_y": "649"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id12"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id0"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Ampel_gruen_schalten!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "50",
+                                    "@_y": "649"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "0",
+                                    "@_y": "700"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id11"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id13"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Einfahrt_Signal?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "380",
+                                    "@_y": "474"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id13"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id3"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Schranke_runter!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "510",
+                                    "@_y": "124"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "template": [
+                    {
+                        "name": [
+                            {
+                                "#text": "Autoampel"
+                            }
+                        ],
+                        ":@": {
+                            "@_x": "5",
+                            "@_y": "5"
+                        }
+                    },
+                    {
+                        "declaration": [
+                            {
+                                "#text": "// Region Autoampel (itemis Teildiagramm 4.1)"
+                            }
+                        ]
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Ampel_gruen"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "-40",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id14",
+                            "@_x": "0",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Ampel_rot"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "310",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id15",
+                            "@_x": "350",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "init": [],
+                        ":@": {
+                            "@_ref": "id14"
+                        }
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id14"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id15"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Ampel_rot_schalten?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "27",
+                                    "@_y": "-91"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "auto_gruen = false"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "27",
+                                    "@_y": "-74"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "175",
+                                    "@_y": "-80"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id15"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id14"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Ampel_gruen_schalten?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "115",
+                                    "@_y": "99"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "auto_gruen = true"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "115",
+                                    "@_y": "116"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "175",
+                                    "@_y": "80"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "template": [
+                    {
+                        "name": [
+                            {
+                                "#text": "Zugampel"
+                            }
+                        ],
+                        ":@": {
+                            "@_x": "5",
+                            "@_y": "5"
+                        }
+                    },
+                    {
+                        "declaration": [
+                            {
+                                "#text": "// Region Zugampel (itemis Teildiagramm 4.2)"
+                            }
+                        ]
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Zugampel_rot"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "-40",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id16",
+                            "@_x": "0",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Zugampel_gruen"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "310",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id17",
+                            "@_x": "350",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "init": [],
+                        ":@": {
+                            "@_ref": "id16"
+                        }
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id16"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id17"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Zug_freigeben?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "27",
+                                    "@_y": "-91"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "zug_gruen = true"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "27",
+                                    "@_y": "-74"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "175",
+                                    "@_y": "-80"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id17"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id16"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Zug_stoppen?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "115",
+                                    "@_y": "99"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "zug_gruen = false"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "115",
+                                    "@_y": "116"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "175",
+                                    "@_y": "80"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "template": [
+                    {
+                        "name": [
+                            {
+                                "#text": "Schranke"
+                            }
+                        ],
+                        ":@": {
+                            "@_x": "5",
+                            "@_y": "5"
+                        }
+                    },
+                    {
+                        "declaration": [
+                            {
+                                "#text": "// Region Schranke (itemis Teildiagramm 4.3)\n// Die Stoerung ist eine Eingabe der Umgebung und wird hier\n// nichtdeterministisch waehrend des Schliessens zugelassen (A2).\nclock y;"
+                            }
+                        ]
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Schranke_oben"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "-40",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id18",
+                            "@_x": "0",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Schranke_schliesst"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "310",
+                                    "@_y": "-34"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "y <= SCHLIESSZEIT"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "invariant",
+                                    "@_x": "310",
+                                    "@_y": "17"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id19",
+                            "@_x": "350",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Schranke_unten"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "660",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id20",
+                            "@_x": "700",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Schranke_oeffnet"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "660",
+                                    "@_y": "266"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "y <= OEFFNUNGSZEIT"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "invariant",
+                                    "@_x": "660",
+                                    "@_y": "317"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id21",
+                            "@_x": "700",
+                            "@_y": "300"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Schranke_gestoert"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "310",
+                                    "@_y": "-284"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id22",
+                            "@_x": "350",
+                            "@_y": "-250"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "C_Gestoert"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "-40",
+                                    "@_y": "-284"
+                                }
+                            },
+                            {
+                                "committed": []
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id23",
+                            "@_x": "0",
+                            "@_y": "-250"
+                        }
+                    },
+                    {
+                        "init": [],
+                        ":@": {
+                            "@_ref": "id18"
+                        }
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id18"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id19"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Schranke_runter?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "115",
+                                    "@_y": "-51"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "y = 0"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "115",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id19"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id20"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "y >= SCHLIESSZEIT"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "guard",
+                                    "@_x": "465",
+                                    "@_y": "-51"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Schranke_ist_unten!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "465",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id19"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id22"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "y < SCHLIESSZEIT"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "guard",
+                                    "@_x": "290",
+                                    "@_y": "-176"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Schranke_Stoerung!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "290",
+                                    "@_y": "-159"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id20"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id21"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Schranke_hoch?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "640",
+                                    "@_y": "99"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "y = 0"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "640",
+                                    "@_y": "116"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id21"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id18"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "y >= OEFFNUNGSZEIT"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "guard",
+                                    "@_x": "290",
+                                    "@_y": "249"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Schranke_ist_oben!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "290",
+                                    "@_y": "266"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "0",
+                                    "@_y": "300"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id21"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id19"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Schranke_runter?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "360",
+                                    "@_y": "149"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "y = 0"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "360",
+                                    "@_y": "166"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "350",
+                                    "@_y": "300"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id22"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id23"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Schranke_hoch?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "115",
+                                    "@_y": "-301"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id23"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id18"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Schranke_ist_oben!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "-60",
+                                    "@_y": "-176"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "template": [
+                    {
+                        "name": [
+                            {
+                                "#text": "Zug"
+                            }
+                        ],
+                        ":@": {
+                            "@_x": "5",
+                            "@_y": "5"
+                        }
+                    },
+                    {
+                        "declaration": [
+                            {
+                                "#text": "// Umgebung: Zug inkl. Lokfuehrer (A3, A4, A5)\nclock x;"
+                            }
+                        ]
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Fern"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "-40",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id24",
+                            "@_x": "0",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Annaeherung"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "260",
+                                    "@_y": "-34"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "x <= T_ANNAEHERUNG"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "invariant",
+                                    "@_x": "260",
+                                    "@_y": "17"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id25",
+                            "@_x": "300",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Im_Bahnuebergang"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "610",
+                                    "@_y": "-34"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "x <= T_DURCHFAHRT"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "invariant",
+                                    "@_x": "610",
+                                    "@_y": "17"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id26",
+                            "@_x": "650",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Halt_vor_Signal"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "260",
+                                    "@_y": "216"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id27",
+                            "@_x": "300",
+                            "@_y": "250"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Lokf_prueft"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "-40",
+                                    "@_y": "216"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "x <= T_SICHT_MAX"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "invariant",
+                                    "@_x": "-40",
+                                    "@_y": "267"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id28",
+                            "@_x": "0",
+                            "@_y": "250"
+                        }
+                    },
+                    {
+                        "init": [],
+                        ":@": {
+                            "@_ref": "id24"
+                        }
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id24"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id25"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Einfahrt_Signal!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "90",
+                                    "@_y": "-51"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "x = 0"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "90",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id25"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id26"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "x >= T_ANNAEHERUNG && zug_gruen"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "guard",
+                                    "@_x": "415",
+                                    "@_y": "-51"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "x = 0"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "415",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id25"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id27"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "x >= T_ANNAEHERUNG && !zug_gruen"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "guard",
+                                    "@_x": "240",
+                                    "@_y": "74"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id27"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id28"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "sp_angefordert && !belegt"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "guard",
+                                    "@_x": "90",
+                                    "@_y": "109"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "lokf_handelt!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "90",
+                                    "@_y": "126"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "x = 0"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "90",
+                                    "@_y": "143"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "150",
+                                    "@_y": "200"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id28"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id27"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "x >= T_SICHT_MIN"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "guard",
+                                    "@_x": "90",
+                                    "@_y": "349"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Sichtpruefung_ok!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "90",
+                                    "@_y": "366"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "150",
+                                    "@_y": "300"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id27"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id26"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "zug_gruen"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "guard",
+                                    "@_x": "415",
+                                    "@_y": "74"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "lokf_handelt!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "415",
+                                    "@_y": "91"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "x = 0"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "415",
+                                    "@_y": "108"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id26"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id24"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "x >= T_DURCHFAHRT"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "guard",
+                                    "@_x": "265",
+                                    "@_y": "-201"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Ausfahrt_Signal!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "265",
+                                    "@_y": "-184"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "650",
+                                    "@_y": "-150"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "0",
+                                    "@_y": "-150"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "template": [
+                    {
+                        "name": [
+                            {
+                                "#text": "Verkehr"
+                            }
+                        ],
+                        ":@": {
+                            "@_x": "5",
+                            "@_y": "5"
+                        }
+                    },
+                    {
+                        "declaration": [
+                            {
+                                "#text": "// Umgebung: Verkehrsteilnehmer + Belegungssensor (A1, A6)\nclock z;"
+                            }
+                        ]
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Frei"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "-40",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id29",
+                            "@_x": "0",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Belegt"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "310",
+                                    "@_y": "-34"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "z <= T_RAEUMEN_MAX"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "invariant",
+                                    "@_x": "310",
+                                    "@_y": "17"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id30",
+                            "@_x": "350",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "init": [],
+                        ":@": {
+                            "@_ref": "id29"
+                        }
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id29"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id30"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "auto_gruen"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "guard",
+                                    "@_x": "27",
+                                    "@_y": "-91"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "belegt = true, z = 0"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "27",
+                                    "@_y": "-74"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "175",
+                                    "@_y": "-80"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id30"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id29"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "z >= T_RAEUMEN_MIN"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "guard",
+                                    "@_x": "115",
+                                    "@_y": "99"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "leer_gemeldet!"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "115",
+                                    "@_y": "116"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "belegt = false"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "115",
+                                    "@_y": "133"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "175",
+                                    "@_y": "80"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "template": [
+                    {
+                        "name": [
+                            {
+                                "#text": "Beob_Schranke"
+                            }
+                        ],
+                        ":@": {
+                            "@_x": "5",
+                            "@_y": "5"
+                        }
+                    },
+                    {
+                        "declaration": [
+                            {
+                                "#text": "// Beobachter R3: Einfahrt -> Schliessbefehl\nclock b;"
+                            }
+                        ]
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Idle"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "-40",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id31",
+                            "@_x": "0",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Messen"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "310",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id32",
+                            "@_x": "350",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "init": [],
+                        ":@": {
+                            "@_ref": "id31"
+                        }
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id31"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id32"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Einfahrt_Signal?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "27",
+                                    "@_y": "-91"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "b = 0"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "27",
+                                    "@_y": "-74"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "175",
+                                    "@_y": "-80"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id32"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id31"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Schranke_runter?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "115",
+                                    "@_y": "99"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "175",
+                                    "@_y": "80"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "template": [
+                    {
+                        "name": [
+                            {
+                                "#text": "Beob_Ampel"
+                            }
+                        ],
+                        ":@": {
+                            "@_x": "5",
+                            "@_y": "5"
+                        }
+                    },
+                    {
+                        "declaration": [
+                            {
+                                "#text": "// Beobachter R6: Ausfahrt -> Auto-Ampel gruen\n// (Abbruch, wenn ein Folgezug kommt)\nclock a;"
+                            }
+                        ]
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Idle"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "-40",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id33",
+                            "@_x": "0",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "location": [
+                            {
+                                "name": [
+                                    {
+                                        "#text": "Messen"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_x": "310",
+                                    "@_y": "-34"
+                                }
+                            }
+                        ],
+                        ":@": {
+                            "@_id": "id34",
+                            "@_x": "350",
+                            "@_y": "0"
+                        }
+                    },
+                    {
+                        "init": [],
+                        ":@": {
+                            "@_ref": "id33"
+                        }
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id33"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id34"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Ausfahrt_Signal?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "27",
+                                    "@_y": "-91"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "a = 0"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "assignment",
+                                    "@_x": "27",
+                                    "@_y": "-74"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "175",
+                                    "@_y": "-80"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id34"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id33"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Ampel_gruen_schalten?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "115",
+                                    "@_y": "99"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "175",
+                                    "@_y": "80"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "transition": [
+                            {
+                                "source": [],
+                                ":@": {
+                                    "@_ref": "id34"
+                                }
+                            },
+                            {
+                                "target": [],
+                                ":@": {
+                                    "@_ref": "id33"
+                                }
+                            },
+                            {
+                                "label": [
+                                    {
+                                        "#text": "Einfahrt_Signal?"
+                                    }
+                                ],
+                                ":@": {
+                                    "@_kind": "synchronisation",
+                                    "@_x": "115",
+                                    "@_y": "219"
+                                }
+                            },
+                            {
+                                "nail": [],
+                                ":@": {
+                                    "@_x": "175",
+                                    "@_y": "200"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "system": [
+                    {
+                        "#text": "system Steuerung, Autoampel, Zugampel, Schranke, Zug, Verkehr, Beob_Schranke, Beob_Ampel;"
+                    }
+                ]
+            },
+            {
+                "queries": [
+                    {
+                        "query": [
+                            {
+                                "formula": [
+                                    {
+                                        "#text": "A[] not (Zug.Im_Bahnuebergang && belegt)"
+                                    }
+                                ]
+                            },
+                            {
+                                "comment": [
+                                    {
+                                        "#text": "P1 Sicherheit (R4, S1): Der Zug ist nie im Bahnuebergang, waehrend dieser belegt ist."
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "query": [
+                            {
+                                "formula": [
+                                    {
+                                        "#text": "A[] (Zugampel.Zugampel_gruen imply (Schranke.Schranke_unten || sicht_ok))"
+                                    }
+                                ]
+                            },
+                            {
+                                "comment": [
+                                    {
+                                        "#text": "P2 Sicherheit (R4, S2): Die Zug-Ampel ist nur gruen, wenn die Schranke unten ist oder die Sichtpruefung bestaetigt wurde."
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "query": [
+                            {
+                                "formula": [
+                                    {
+                                        "#text": "A[] not (Autoampel.Ampel_gruen && Zugampel.Zugampel_gruen)"
+                                    }
+                                ]
+                            },
+                            {
+                                "comment": [
+                                    {
+                                        "#text": "P3 Sicherheit (R2, R4): Auto-Ampel und Zug-Ampel sind nie gleichzeitig gruen."
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "query": [
+                            {
+                                "formula": [
+                                    {
+                                        "#text": "Zug.Annaeherung --> Zug.Im_Bahnuebergang"
+                                    }
+                                ]
+                            },
+                            {
+                                "comment": [
+                                    {
+                                        "#text": "P4 Fortschritt (R4, R5, S1, S2): Jeder angemeldete Zug faehrt schliesslich durch (unter A5, A6)."
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "query": [
+                            {
+                                "formula": [
+                                    {
+                                        "#text": "Zug.Im_Bahnuebergang --> Zug.Fern"
+                                    }
+                                ]
+                            },
+                            {
+                                "comment": [
+                                    {
+                                        "#text": "P4b Fortschritt (R5): Jeder Zug verlaesst den Abschnitt wieder."
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "query": [
+                            {
+                                "formula": [
+                                    {
+                                        "#text": "A[] (Beob_Schranke.Messen imply Beob_Schranke.b <= VORWARNZEIT)"
+                                    }
+                                ]
+                            },
+                            {
+                                "comment": [
+                                    {
+                                        "#text": "P5 Zeit (R3): Spaetestens VORWARNZEIT s nach der Einfahrt wird die Schranke geschlossen."
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "query": [
+                            {
+                                "formula": [
+                                    {
+                                        "#text": "A[] (Beob_Ampel.Messen imply Beob_Ampel.a <= OEFFNUNGSZEIT)"
+                                    }
+                                ]
+                            },
+                            {
+                                "comment": [
+                                    {
+                                        "#text": "P6 Zeit (R6): Spaetestens OEFFNUNGSZEIT s nach der Ausfahrt ist die Auto-Ampel gruen (ohne Folgezug)."
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "query": [
+                            {
+                                "formula": [
+                                    {
+                                        "#text": "A[] not deadlock"
+                                    }
+                                ]
+                            },
+                            {
+                                "comment": [
+                                    {
+                                        "#text": "P7 Deadlock-Freiheit des Gesamtsystems inkl. Umgebung."
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "query": [
+                            {
+                                "formula": [
+                                    {
+                                        "#text": "E<> Zug.Im_Bahnuebergang && !sicht_ok"
+                                    }
+                                ]
+                            },
+                            {
+                                "comment": [
+                                    {
+                                        "#text": "E1 Plausibilitaet: Normalablauf (Fahrt ohne Stoerung) ist erreichbar."
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "query": [
+                            {
+                                "formula": [
+                                    {
+                                        "#text": "E<> Steuerung.Bahnuebergang_voll"
+                                    }
+                                ]
+                            },
+                            {
+                                "comment": [
+                                    {
+                                        "#text": "E2 Plausibilitaet: Stoerfall S1 (Uebergang belegt) ist erreichbar."
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "query": [
+                            {
+                                "formula": [
+                                    {
+                                        "#text": "E<> Schranke.Schranke_gestoert && Steuerung.Sichtpruefung"
+                                    }
+                                ]
+                            },
+                            {
+                                "comment": [
+                                    {
+                                        "#text": "E3 Plausibilitaet: Stoerfall S2 (Schranke gestoert) ist erreichbar."
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "query": [
+                            {
+                                "formula": [
+                                    {
+                                        "#text": "E<> Zug.Im_Bahnuebergang && sicht_ok"
+                                    }
+                                ]
+                            },
+                            {
+                                "comment": [
+                                    {
+                                        "#text": "E4 Plausibilitaet: Fahrt nach erfolgreicher Sichtpruefung ist erreichbar."
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "query": [
+                            {
+                                "formula": [
+                                    {
+                                        "#text": "E<> Zug.Halt_vor_Signal"
+                                    }
+                                ]
+                            },
+                            {
+                                "comment": [
+                                    {
+                                        "#text": "E5 Plausibilitaet: Der Zug muss vor dem Signal halten (nur im Stoerfall)."
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "query": [
+                            {
+                                "formula": [
+                                    {
+                                        "#text": "E<> Steuerung.C_Folgezug"
+                                    }
+                                ]
+                            },
+                            {
+                                "comment": [
+                                    {
+                                        "#text": "E6 Plausibilitaet: Folgezug waehrend die Schranke oeffnet (Grenzfall T4) ist erreichbar."
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "query": [
+                            {
+                                "formula": [
+                                    {
+                                        "#text": "A[] (Zug.Halt_vor_Signal imply (Steuerung.Bahnuebergang_voll || Steuerung.Sichtpruefung || sicht_ok))"
+                                    }
+                                ]
+                            },
+                            {
+                                "comment": [
+                                    {
+                                        "#text": "Z1 Zusatz (S1, S2): Der Zug haelt nur im Stoerfall vor dem Signal; sonst ist die Fahrt rechtzeitig erteilt."
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+]
