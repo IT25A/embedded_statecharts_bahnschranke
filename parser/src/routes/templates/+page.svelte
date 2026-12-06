@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { parseDeclarations } from '#lib/uppaal/declarations.ts';
 	import { uppaal } from '#lib/uppaal/store.svelte.ts';
 	import type { Template } from '#lib/uppaal/types.ts';
 
@@ -113,8 +114,10 @@
 			<div class="templateBorder">
 				<div
 					class="template"
-					style="--width: {widthDelta}px; --height: {heightDelta}px; --translateX: {centerX *
-						-1}px; --translateY: {centerY * -1}px;"
+					style:--width="{widthDelta}px"
+					style:--height="{heightDelta}px"
+					style:--translateX="{centerX * -1}px"
+					style:--translateY="{centerY * -1}px"
 				>
 					{#each currentTemplate.locations as location}
 						<div class="location" style="left: {location.x}px; top: {location.y}px;">
