@@ -18,6 +18,7 @@
 		<li><a href="/">Load Model</a></li>
 		<li><a href="/templates">Templates</a></li>
 		<li><a href="/simulation">Simulation</a></li>
+		<li><a href="/sim-debug">Debug</a></li>
 	</ul>
 </nav>
 

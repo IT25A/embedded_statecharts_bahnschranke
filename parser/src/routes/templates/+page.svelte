@@ -94,6 +94,14 @@
 
 		return 'M ' + [p0, ...nails, pN].map((p) => `${p.x} ${p.y}`).join(' L ');
 	}
+
+	import { compileModel } from '#lib/uppaal/compile.ts';
+	import { initialState, enabledSteps, canDelay } from '#lib/uppaal/simulator.ts';
+
+	const compiled = compileModel(uppaal.model!);
+	const s = initialState(compiled);
+	const steps = enabledSteps(compiled, s);
+	console.log(JSON.stringify([steps, canDelay(compiled, s, steps)], null, 2));
 </script>
 
 {#if !uppaal.model}
