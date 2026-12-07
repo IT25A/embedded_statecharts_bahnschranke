@@ -28,7 +28,11 @@ const isUserEvent = (model: CompiledModel, step: Step) =>
 
 // Fire every automatic step (controller, lights, barrier ...) as soon as it is possible,
 // until only user events are left or nothing can happen.
-function settle(model: CompiledModel, start: SimState): { state: SimState; log: LogEntry[] } {
+function settle(
+	model: CompiledModel,
+	start: SimState,
+	mayForce = true
+): { state: SimState; log: LogEntry[] } {
 	let state = start;
 	const log: LogEntry[] = [];
 
@@ -39,11 +43,17 @@ function settle(model: CompiledModel, start: SimState): { state: SimState; log: 
 		if (auto) {
 			log.push({ time: state.time, text: describeStep(model, auto) });
 			state = fireStep(model, state, auto);
-		} else if (steps.length > 0 && !canDelay(model, state, steps)) {
-			// Time can't pass and only user events are possible: the model forces one of them
-			// (e.g. a car has to leave the crossing after 60 s)
-			log.push({ time: state.time, text: describeStep(model, steps[0]) + ' (forced)' });
-			state = fireStep(model, state, steps[0]);
+			//		} else if (mayForce && steps.length > 0 && !canDelay(model, state, steps)) {
+			//			// Time can't pass and only user events are possible: the model forces one of them
+			//			// (e.g. a car has to leave the crossing after T_RAEUMEN_MAX seconds).
+			//			// Pick the event that really lets time pass again, not just the first one.
+			//			const forced =
+			//				steps.find((st) => {
+			//					const after = settle(model, fireStep(model, state, st), false).state;
+			//					return canDelay(model, after, enabledSteps(model, after));
+			//				}) ?? steps[0];
+			//			log.push({ time: state.time, text: describeStep(model, forced) + ' (forced)' });
+			//			state = fireStep(model, state, forced);
 		} else {
 			break; // waiting for time or for the user
 		}
