@@ -8,7 +8,6 @@
 	let autoTickInterval: number = $state(1000);
 	let trainAmpelGreen: boolean = $derived(sim.scene?.trainSignal === 'green');
 	let roadAmpelGreen: boolean = $derived(sim.scene?.carSignal === 'green');
-
 	class signal {
 		name: string;
 		value: boolean;
@@ -48,8 +47,16 @@
 	}
 	// debug only: when set, this overrides the position that comes from the model
 	let debugPosition: number | null = $state(null);
+	let enableAnimation: boolean = $state(true);
 	let trainPosition = $derived(
-		interpolate(trainStops, debugPosition ?? sim.scene?.train.position ?? 0)
+		interpolate(
+			trainStops,
+			debugPosition ??
+				(enableAnimation
+					? sim.scene?.train.position
+					: Math.floor(sim.scene?.train.position ?? 0)) ??
+				0
+		)
 	);
 	// #endregion trainstops
 </script>
@@ -76,6 +83,7 @@
 		>
 			{isBlocked ? 'Unblock' : 'Block'} Road
 		</button>
+		<input type="checkbox" bind:checked={enableAnimation} /> Interpolate Train Position
 	</div>
 {/if}
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
@@ -172,7 +180,7 @@
 		border: 5px solid #444;
 		overflow: hidden;
 	}
-	/* #region train 🚄*/
+	/* #region train*/
 	#train {
 		position: absolute;
 		height: 25%;
@@ -196,7 +204,7 @@
 		transform: translateY(-50%);
 		z-index: 20;
 	}
-	/* #region Schranke 🚧 */
+	/* #region Schranke */
 	#schranke {
 		position: absolute;
 		height: 35%;
