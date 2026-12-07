@@ -1,6 +1,6 @@
 version: 1
 services:
-  app:
+  parser:
     build: ./parser
     port: 3000
     route: { host: "@" }
