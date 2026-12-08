@@ -46,7 +46,8 @@ bool sicht_ok       = false; // Fahrt wurde per Sichtpruefung erteilt
 	</declaration>
 	<template>
 		<name x="5" y="5">Steuerung</name>
-		<declaration>// Region Steuerung (itemis Teildiagramm 4.4) clock c;</declaration>
+		<declaration>// Region Steuerung (itemis Teildiagramm 4.4)
+clock c;</declaration>
 		<location id="id0" x="0" y="0">
 			<name x="-40" y="-34">Durchfahrt_Signal</name>
 		</location>
